@@ -27,11 +27,13 @@ cat <<EOF > "$DESKTOP_PATH"
 [Desktop Entry]
 Type=Application
 Name=Kawaii Animes
+GenericName=Reproductor y catálogo de Anime
 Comment=Inicia Kawaii Animes y busca actualizaciones en GitHub Releases
 Exec=$LAUNCHER_PATH
 Icon=$ICON_PATH
 Terminal=false
-Categories=Video;
+Categories=AudioVideo;Video;Network;
+Keywords=anime;animes;kawaii;streaming;series;video;multimedia;ver anime;capitulos;episodios;otaku;
 StartupNotify=true
 Actions=Uninstall;
 
@@ -42,6 +44,7 @@ EOF
 
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 >/dev/null 2>&1 || true
 
-echo "Ejecutando launcher para verificar actualizaciones y descargar el AppImage..."
-"$LAUNCHER_PATH" &
-echo "Instalación completada."
+echo ""
+echo "✔ Kawaii Animes se instaló correctamente."
+echo "  Búscalo en tu menú de aplicaciones (Multimedia / Internet) como 'Kawaii Animes'."
+echo "  Al abrirlo por primera vez descargará automáticamente la última versión."
