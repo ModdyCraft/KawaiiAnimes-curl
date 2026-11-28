@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,8 +14,10 @@ import (
 )
 
 const (
-	repo       = "tu-usuario/mi-app"
-	appDirName = "mi-app"
+	repo       = "ModdyCraft/KawaiiAnimes-curl"
+	branch     = "main"
+	iconName   = "icon.png"
+	appDirName = "kawaii-animes"
 )
 
 type Release struct {
@@ -28,23 +31,64 @@ type Release struct {
 func main() {
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Error obteniendo home:", err)
+		fmt.Fprintln(os.Stderr, "Error obteniendo directorio home:", err)
 		os.Exit(1)
 	}
 
 	appDir := filepath.Join(homeDir, ".local", "share", appDirName)
+	iconDir := filepath.Join(homeDir, ".local", "share", "icons")
+	iconPath := filepath.Join(iconDir, iconName)
 	versionFile := filepath.Join(appDir, "version.txt")
 
 	if err := os.MkdirAll(appDir, 0755); err != nil {
-		fmt.Fprintln(os.Stderr, "Error creando directorio:", err)
+		fmt.Fprintln(os.Stderr, "Error creando directorio de la app:", err)
+		os.Exit(1)
+	}
+	if err := os.MkdirAll(iconDir, 0755); err != nil {
+		fmt.Fprintln(os.Stderr, "Error creando directorio de íconos:", err)
 		os.Exit(1)
 	}
 
-	checkAndUpdate(appDir, versionFile)
+	syncIcon(iconPath)
+	checkAndUpdateAppImage(appDir, versionFile)
 	launchAppImage(appDir)
 }
 
-func checkAndUpdate(appDir, versionFile string) {
+func isAppImage(name string) bool {
+	return strings.HasSuffix(strings.ToLower(name), ".appimage")
+}
+
+func syncIcon(iconPath string) {
+	iconURL := fmt.Sprintf("https://raw.githubusercontent.com/%s/%s/%s", repo, branch, iconName)
+	client := &http.Client{Timeout: 5 * time.Second}
+
+	resp, err := client.Get(iconURL)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		if resp != nil {
+			resp.Body.Close()
+		}
+		return
+	}
+	defer resp.Body.Close()
+
+	newBytes, err := io.ReadAll(resp.Body)
+	if err != nil || len(newBytes) == 0 {
+		return
+	}
+
+	currentBytes, err := os.ReadFile(iconPath)
+	if err == nil && bytes.Equal(currentBytes, newBytes) {
+		return // El ícono local ya coincide con el del repositorio
+	}
+
+	tmpIcon := iconPath + ".tmp"
+	if err := os.WriteFile(tmpIcon, newBytes, 0644); err != nil {
+		return
+	}
+	_ = os.Rename(tmpIcon, iconPath)
+}
+
+func checkAndUpdateAppImage(appDir, versionFile string) {
 	client := &http.Client{Timeout: 4 * time.Second}
 	apiURL := fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", repo)
 
@@ -53,11 +97,14 @@ func checkAndUpdate(appDir, versionFile string) {
 		return
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "AppImage-AutoUpdater")
+	req.Header.Set("User-Agent", "KawaiiAnimes-Launcher")
 
 	resp, err := client.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
-		return // Sin conexión o error en la API: continúa con la versión local
+		if resp != nil {
+			resp.Body.Close()
+		}
+		return
 	}
 	defer resp.Body.Close()
 
@@ -68,27 +115,29 @@ func checkAndUpdate(appDir, versionFile string) {
 
 	var downloadURL, assetName string
 	for _, asset := range release.Assets {
-		if strings.HasSuffix(asset.Name, ".AppImage") {
+		if isAppImage(asset.Name) {
 			downloadURL = asset.BrowserDownloadURL
 			assetName = asset.Name
 			break
 		}
 	}
 
-	if release.TagName == "" || downloadURL == "" {
+	if release.TagName == "" || downloadURL == "" || assetName == "" {
 		return
 	}
 
 	installedBytes, _ := os.ReadFile(versionFile)
 	installedTag := strings.TrimSpace(string(installedBytes))
+	finalFile := filepath.Join(appDir, assetName)
 
+	// Si el tag coincide y el archivo existe, no hace falta redescargar
 	if release.TagName == installedTag {
-		return // Ya está actualizado
+		if _, err := os.Stat(finalFile); err == nil {
+			return
+		}
 	}
 
 	tmpFile := filepath.Join(appDir, ".download_"+assetName+".part")
-	finalFile := filepath.Join(appDir, assetName)
-
 	if err := downloadFile(downloadURL, tmpFile); err != nil {
 		_ = os.Remove(tmpFile)
 		return
@@ -104,12 +153,12 @@ func checkAndUpdate(appDir, versionFile string) {
 		return
 	}
 
-	// Borrar todas las versiones anteriores de .AppImage
+	// Borrar versiones anteriores del .appimage
 	entries, err := os.ReadDir(appDir)
 	if err == nil {
 		for _, entry := range entries {
 			name := entry.Name()
-			if strings.HasSuffix(name, ".AppImage") && name != assetName {
+			if !entry.IsDir() && isAppImage(name) && name != assetName {
 				_ = os.Remove(filepath.Join(appDir, name))
 			}
 		}
@@ -149,24 +198,24 @@ func downloadFile(url, dest string) error {
 func launchAppImage(appDir string) {
 	entries, err := os.ReadDir(appDir)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "No se pudo leer el directorio:", err)
+		fmt.Fprintln(os.Stderr, "No se pudo leer el directorio de la app:", err)
 		os.Exit(1)
 	}
 
 	var targetApp string
 	for _, entry := range entries {
-		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".AppImage") {
+		if !entry.IsDir() && isAppImage(entry.Name()) {
 			targetApp = filepath.Join(appDir, entry.Name())
 			break
 		}
 	}
 
 	if targetApp == "" {
-		fmt.Fprintln(os.Stderr, "No hay ningún archivo .AppImage instalado en", appDir)
+		fmt.Fprintln(os.Stderr, "No hay ningún archivo .appimage instalado en", appDir)
 		os.Exit(1)
 	}
 
-	// Reemplaza el proceso actual de Go con el AppImage pasando todos los argumentos
+	_ = os.Chmod(targetApp, 0755)
 	args := append([]string{targetApp}, os.Args[1:]...)
 	if err := syscall.Exec(targetApp, args, os.Environ()); err != nil {
 		fmt.Fprintln(os.Stderr, "Error al ejecutar el AppImage:", err)
