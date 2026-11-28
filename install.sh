@@ -3,7 +3,7 @@ set -euo pipefail
 
 REPO="ModdyCraft/KawaiiAnimes-curl"
 BRANCH="main"
-ICON_FILE="icon.png"
+ICON_FILE="kawaii-animes.png"
 
 BIN_DIR="$HOME/.local/bin"
 APP_DIR="$HOME/.local/share/kawaii-animes"

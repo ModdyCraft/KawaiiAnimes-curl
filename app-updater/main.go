@@ -16,7 +16,7 @@ import (
 const (
 	repo       = "ModdyCraft/KawaiiAnimes-curl"
 	branch     = "main"
-	iconName   = "icon.png"
+	iconName   = "kawaii-animes.png"
 	appDirName = "kawaii-animes"
 )
 
