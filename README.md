@@ -21,7 +21,7 @@ Antes de instalar, asegúrate de contar con las siguientes herramientas básicas
 Abre tu terminal y ejecuta el siguiente comando:
 
 ```bash
-curl -fsSL [https://raw.githubusercontent.com/ModdyCraft/KawaiiAnimes-curl/main/install.sh](https://raw.githubusercontent.com/ModdyCraft/KawaiiAnimes-curl/main/install.sh) | bash
+curl -fsSL https://raw.githubusercontent.com/ModdyCraft/KawaiiAnimes-curl/main/install.sh | bash
 
 ```
 
