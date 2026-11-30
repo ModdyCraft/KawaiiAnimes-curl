@@ -69,5 +69,3 @@ rm -rf "$HOME/.local/share/kawaii-animes" \
 
 * **El AppImage no abre al iniciar por primera vez:** Verifica que tengas instalado el soporte para AppImage en tu distribución (por ejemplo, `fuse2` en Arch/EndeavourOS o `fuse` / `libfuse2` en Debian/Ubuntu/Fedora).
 * **No aparece en el menú inmediatamente:** Cierra sesión y vuelve a entrar, o ejecuta `kbuildsycoca6` (en KDE Plasma) / `update-desktop-database ~/.local/share/applications` en la terminal.
-
-```
